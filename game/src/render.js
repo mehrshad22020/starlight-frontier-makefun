@@ -4,7 +4,7 @@
 // discovery log, minimap, prompts and the title / win / lose screens).
 
 import { CONFIG, PALETTE } from './config.js';
-import { WORLDS, worldPosition, objectives, chartedCount } from './world.js';
+import { WORLDS, worldPosition, objectives, chartedCount, hullMax } from './world.js';
 import { contextAction } from './flight.js';
 
 export function createCamera() {
@@ -110,6 +110,39 @@ function drawWorld(ctx, world, cam, width, height, state) {
     ctx.ellipse(sx, sy, r * 1.7, r * 0.45, -0.4, 0, Math.PI * 2);
     ctx.stroke();
   }
+  if (world.kind === 'anomaly') {
+    // An anomaly is no planet: a pulsing diamond in a glow, with the same
+    // orbit ring, target marker, charted tick and label as any world.
+    const pulse = 0.7 + 0.3 * Math.sin(state.clock * 2.4 + world.orbit * 0.01);
+    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, r * 2.2);
+    glow.addColorStop(0, world.color);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.35 * pulse;
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(state.clock * 0.5);
+    ctx.fillStyle = world.color;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -r);
+    ctx.lineTo(r * 0.7, 0);
+    ctx.lineTo(0, r);
+    ctx.lineTo(-r * 0.7, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = world.detail;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
   // Lit sphere: bright side toward the star, dark side away.
   const lightAngle = Math.atan2(0 - p.y, 0 - p.x);
   const grad = ctx.createRadialGradient(
@@ -133,6 +166,7 @@ function drawWorld(ctx, world, cam, width, height, state) {
     ctx.fill();
   }
   ctx.globalAlpha = 1;
+  }
   if (world.kind === 'relic') {
     // The derelict: a broken hull, not a planet.
     ctx.strokeStyle = '#d7dee6';
@@ -302,14 +336,14 @@ function drawHud(ctx, state, width) {
   ctx.textAlign = 'left';
   ctx.fillText('SSV MEHRSHAD', 22, 30);
   bar(ctx, 22, 40, 296, 'FUEL', state.fuel, CONFIG.fuelMax, state.fuel < 25 ? PALETTE.bad : '#39c5ff');
-  bar(ctx, 22, 58, 296, 'HULL', state.hull, CONFIG.hullMax, state.hull < 30 ? PALETTE.bad : PALETTE.good);
+  bar(ctx, 22, 58, 296, 'HULL', state.hull, hullMax(state), state.hull < 30 ? PALETTE.bad : PALETTE.good);
   bar(ctx, 22, 76, 296, 'ORE', state.minerals, CONFIG.mineralsGoal, PALETTE.accent);
   const mm = String(Math.floor(state.clock / 60)).padStart(2, '0');
   const ss = String(Math.floor(state.clock % 60)).padStart(2, '0');
   ctx.fillStyle = PALETTE.hudDim;
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`Credits ${state.credits}    Score ${Math.floor(state.score)}`, 22, 110);
+  ctx.fillText(`Credits ${state.credits}    Score ${Math.floor(state.score)}    ${state.sector}`, 22, 110);
   ctx.fillText(`Relic ${state.relic ? '✓ recovered' : '— not found'}    Time ${mm}:${ss}`, 22, 128);
 }
 
@@ -342,16 +376,16 @@ function drawObjectives(ctx, state) {
 function drawLog(ctx, state, width) {
   const lines = state.log.slice(0, 6);
   const h = 30 + lines.length * 18;
-  drawPanel(ctx, width - 450, 10, 440, h);
+  drawPanel(ctx, width - 510, 10, 500, h);
   ctx.fillStyle = PALETTE.accent;
   ctx.font = '700 12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('DISCOVERY LOG', width - 438, 30);
+  ctx.fillText('DISCOVERY LOG', width - 498, 30);
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
   lines.forEach((entry, i) => {
     ctx.fillStyle = i === 0 ? PALETTE.hudText : PALETTE.hudDim;
-    ctx.fillText(fitText(ctx, `${entry.time}  ${entry.text}`, 416), width - 438, 50 + i * 18);
+    ctx.fillText(fitText(ctx, `${entry.time}  ${entry.text}`, 476), width - 498, 50 + i * 18);
   });
 }
 
@@ -397,9 +431,9 @@ function drawPrompt(ctx, state, width, height) {
   const y = height - 44;
   let text = '';
   if (state.docked) {
-    text = 'DOCKED — [1] sell ore  [2] buy fuel (10 cr)  [3] repair hull (15 cr)  [E] launch';
+    text = 'DOCKED — [1] sell ore  [2] fuel 10cr  [3] repair 15cr  [4] engine 40cr  [5] plating 30cr  [6] laser 35cr  [E] launch';
   } else if (action) {
-    const verb = { scan: 'Scan', mine: 'Mine', skim: 'Skim fuel', salvage: 'Salvage the Lost Relic', dock: 'Dock' }[action.kind];
+    const verb = { scan: 'Scan', mine: 'Mine', skim: 'Skim fuel', salvage: 'Salvage', dock: 'Dock' }[action.kind];
     text = `[E] ${verb}: ${action.world.name} — ${action.world.blurb}`;
   } else if (state.autopilot) {
     const target = WORLDS.find((w) => w.id === state.autopilot);
@@ -429,8 +463,8 @@ function drawTitle(ctx, state, width, height) {
   ctx.fillText('STARLIGHT FRONTIER', width / 2, height / 2 - 90);
   ctx.fillStyle = '#d9f2ff';
   ctx.font = '20px system-ui, sans-serif';
-  ctx.fillText('Chart the Veridia Reach — survey eight worlds, mine 250 ore,', width / 2, height / 2 - 40);
-  ctx.fillText('recover the Lost Relic, and bring the SSV Mehrshad home.', width / 2, height / 2 - 12);
+  ctx.fillText('Chart the Veridia Reach — survey 15 worlds across 3 sectors,', width / 2, height / 2 - 40);
+  ctx.fillText('study 3 anomalies, mine 250 ore, recover the Lost Relic, and bring the SSV Mehrshad home.', width / 2, height / 2 - 12);
   ctx.fillStyle = PALETTE.hudDim;
   ctx.font = '15px system-ui, sans-serif';
   ctx.fillText('WASD / arrows — fly      Mouse — steer & click a world      E — scan / mine / dock', width / 2, height / 2 + 34);

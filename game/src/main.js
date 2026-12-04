@@ -37,7 +37,7 @@ function startRun() {
   state = newExpedition(keepSeed);
   state.mode = 'playing';
   logEntry(state, 'Expedition launched from Port Meridian.');
-  logEntry(state, 'Objective: chart 8, mine 250 ore, find the Relic.');
+  logEntry(state, 'Objective: chart 15, mine 250 ore, find the Relic.');
   playClick(audio);
 }
 

@@ -6,7 +6,9 @@ import { makeRng, range } from './random.js';
 
 // One entry per place worth reaching. `kind` decides what E does there:
 // station = dock & trade, mine = minerals, skim = fuel, relic = salvage,
-// scan = chart it and move on.
+// scan = chart it and move on, anomaly = study it for a bonus.
+// The array is the expedition tour: the autopilot visits uncharted worlds
+// in this order, so neighbours are close together (short legs, less fuel).
 export const WORLDS = [
   {
     id: 'meridian', name: 'Port Meridian', kind: 'station',
@@ -15,10 +17,28 @@ export const WORLDS = [
     color: '#cfe8ff', detail: '#7fb6d9', ring: false,
   },
   {
+    id: 'gate', name: 'The Shattered Gate', kind: 'anomaly',
+    blurb: 'A broken ring — older than the Reach.',
+    orbit: 600, angle: 1.5, radius: 22,
+    color: '#8fd8ff', detail: '#3a6a8a', ring: false,
+  },
+  {
     id: 'aurelia', name: 'Aurelia', kind: 'mine',
     blurb: 'Desert world — dunes hide rich veins.',
     orbit: 720, angle: 2.2, radius: 46,
     color: '#e8b06a', detail: '#a86f2e', ring: false,
+  },
+  {
+    id: 'halcyon', name: 'Halcyon', kind: 'skim',
+    blurb: 'Ice giant — skim hydrogen aloft.',
+    orbit: 880, angle: 3.1, radius: 58,
+    color: '#7fc9d8', detail: '#4a8a99', ring: true,
+  },
+  {
+    id: 'cinder', name: 'Cinder', kind: 'scan',
+    blurb: 'Volcanic world — rivers of fire.',
+    orbit: 1080, angle: 3.3, radius: 40,
+    color: '#e06a3a', detail: '#7e3418', ring: false,
   },
   {
     id: 'thalassa', name: 'Thalassa', kind: 'scan',
@@ -33,6 +53,18 @@ export const WORLDS = [
     color: '#b0563a', detail: '#6e2f1c', ring: false,
   },
   {
+    id: 'boreas', name: 'Boreas', kind: 'mine',
+    blurb: 'Ice world — ore locked in glaciers.',
+    orbit: 1450, angle: 0.2, radius: 42,
+    color: '#bfe8ff', detail: '#6a9ab0', ring: false,
+  },
+  {
+    id: 'whisper', name: 'Whisper Nebula', kind: 'anomaly',
+    blurb: 'A cloud that hums in radio.',
+    orbit: 1700, angle: 0.9, radius: 26,
+    color: '#c9a8ff', detail: '#6a4a9a', ring: false,
+  },
+  {
     id: 'zephyria', name: 'Zephyria', kind: 'skim',
     blurb: 'Gas giant — skim hydrogen aloft.',
     orbit: 1920, angle: 1.3, radius: 78,
@@ -45,10 +77,22 @@ export const WORLDS = [
     color: '#cfeef7', detail: '#7fb8c9', ring: false,
   },
   {
+    id: 'choir', name: 'The Silent Choir', kind: 'anomaly',
+    blurb: 'A signal with no source.',
+    orbit: 2400, angle: 4.4, radius: 24,
+    color: '#9affd8', detail: '#3a8a6a', ring: false,
+  },
+  {
     id: 'verdant', name: 'Verdant', kind: 'mine',
     blurb: 'Jungle world — life under a green canopy.',
     orbit: 2610, angle: 5.1, radius: 50,
     color: '#58b368', detail: '#2a6b3a', ring: false,
+  },
+  {
+    id: 'vault', name: 'Sunken Vault', kind: 'relic',
+    blurb: 'A sealed vault — ancient tech inside.',
+    orbit: 2750, angle: 5.7, radius: 26,
+    color: '#b8a8d8', detail: '#6a5a8a', ring: false,
   },
   {
     id: 'relic', name: 'Silent Relic', kind: 'relic',
@@ -57,6 +101,20 @@ export const WORLDS = [
     color: '#9aa5b1', detail: '#5a6673', ring: false,
   },
 ];
+
+// The Reach is three sectors by distance from Veridia Prime. Cosmetic:
+// the HUD names the sector the ship is in and the log notes each entry.
+export const SECTORS = [
+  { name: 'Inner Reach', maxOrbit: 1200 },
+  { name: 'The Belt Marches', maxOrbit: 2100 },
+  { name: 'Outer Dark', maxOrbit: Infinity },
+];
+
+export function sectorAt(x, y) {
+  const r = Math.hypot(x, y);
+  for (const s of SECTORS) if (r < s.maxOrbit) return s.name;
+  return SECTORS[SECTORS.length - 1].name;
+}
 
 export function worldPosition(world) {
   return {
@@ -125,8 +183,12 @@ export function newExpedition(seed) {
     mineralsMined: 0,
     credits: 0,
     relic: false,
+    salvaged: new Set(), // relic-world ids already salvaged (Lost Relic + Vault)
+    upgrades: { engine: 0, plating: 0, laser: 0 }, // ship workshop levels
     score: 0,
     charted: new Set(['meridian']), // home is charted from the start
+    sector: 'Inner Reach',
+    sectorsVisited: new Set(['Inner Reach']),
     docked: false,
     autopilot: null, // world id the autopilot is flying to
     mode: 'title', // title | playing | paused | won | lost
@@ -152,6 +214,11 @@ export function logEntry(state, text) {
 
 export function chartedCount(state) {
   return state.charted.size;
+}
+
+// Max hull grows with the plating workshop upgrade.
+export function hullMax(state) {
+  return CONFIG.hullMax + CONFIG.platingHull * state.upgrades.plating;
 }
 
 export function nextTarget(state) {

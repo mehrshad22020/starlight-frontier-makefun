@@ -48,9 +48,19 @@ export const CONFIG = {
 
   // Scoring.
   scoreScan: 100,
+  scoreAnomaly: 150, // studying an anomaly pays more than a plain survey
   scoreMine: 1, // per mineral
   scoreRelic: 400,
   scoreWin: 500,
+
+  // Ship workshop (bought docked at Port Meridian, keys 4/5/6).
+  enginePrice: 40, // per level, max 3: +15% thrust and +8% top speed each
+  engineMax: 3,
+  platingPrice: 30, // per level, max 3: +30 max hull each
+  platingMax: 3,
+  platingHull: 30,
+  laserPrice: 35, // per level, max 3: +25% mining rate each
+  laserMax: 3,
 
   // Autopilot.
   autopilotArriveDist: 90,

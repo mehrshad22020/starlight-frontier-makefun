@@ -94,16 +94,26 @@ export function runShotScene(state, audio, shot) {
     state.mineralsMined = 312;
     state.credits = 148;
     state.relic = true;
-    state.score = 100 * WORLDS.length + 312 + CONFIG.scoreRelic + CONFIG.scoreWin;
+    state.salvaged.add('relic');
+    state.salvaged.add('vault');
+    state.sectorsVisited.add('The Belt Marches');
+    state.sectorsVisited.add('Outer Dark');
+    state.sector = 'Inner Reach';
+    // A real run scores 100 per surveyed world, 150 per anomaly studied,
+    // 400 per relic salvaged, 1 per mineral, 500 for the win.
+    state.score = WORLDS.reduce((s, w) => s + (w.kind === 'anomaly' ? CONFIG.scoreAnomaly : CONFIG.scoreScan), 0)
+      + 312 + 2 * CONFIG.scoreRelic + CONFIG.scoreWin;
     state.clock = 482;
     state.hull = 71;
     state.fuel = 58;
     const station = worldPosition(WORLDS[0]);
-    state.ship.x = station.x + 60;
-    state.ship.y = station.y + 40;
+    state.ship.x = station.x + 120;
+    state.ship.y = station.y + 55;
     state.ship.vx = 0;
     state.ship.vy = 0;
     state.docked = true;
+    logEntry(state, 'Studied Whisper Nebula — a cloud that hums in radio.');
+    logEntry(state, 'Salvaged the Sunken Vault — ancient tech aboard!');
     logEntry(state, 'Surveyed Silent Relic — the Lost Relic sleeps aboard.');
     logEntry(state, 'Salvaged the Lost Relic from the Silent Relic!');
     logEntry(state, 'Ore goal reached — 250 minerals mined.');

@@ -4,7 +4,7 @@
 // belt, and the win / lose conditions.
 
 import { CONFIG } from './config.js';
-import { WORLDS, worldPosition, logEntry, isWon, chartedCount } from './world.js';
+import { WORLDS, worldPosition, logEntry, isWon, chartedCount, sectorAt, hullMax } from './world.js';
 import { autopilotCommand, disengageAutopilot, shortestTurn } from './autopilot.js';
 import { playScan, playPickup, playDock, playAlarm, playWin, playLose } from './audio.js';
 
@@ -26,11 +26,14 @@ export function contextAction(state) {
   if (!near) return null;
   const w = near.world;
   if (w.kind === 'station' && near.dist < CONFIG.dockRange) return { kind: 'dock', world: w };
-  if (w.kind === 'relic' && !state.relic && near.dist < CONFIG.scanRange) return { kind: 'salvage', world: w };
+  if (w.kind === 'relic' && !state.salvaged.has(w.id) && near.dist < CONFIG.scanRange) return { kind: 'salvage', world: w };
+  // Scan first, before any work action: an uncharted world must be charted
+  // the moment E is held in range. (Mine/skim used to win over scan inside
+  // their shorter range, so a world could be worked but never charted —
+  // the ship then sat at it forever with the autopilot re-targeting it.)
+  if (!state.charted.has(w.id) && near.dist < CONFIG.scanRange) return { kind: 'scan', world: w };
   if (w.kind === 'skim' && near.dist < CONFIG.mineRange) return { kind: 'skim', world: w };
   if (w.kind === 'mine' && near.dist < CONFIG.mineRange) return { kind: 'mine', world: w };
-  if (!state.charted.has(w.id) && near.dist < CONFIG.scanRange) return { kind: 'scan', world: w };
-  if (state.charted.has(w.id) && w.kind === 'mine' && near.dist < CONFIG.mineRange) return { kind: 'mine', world: w };
   return null;
 }
 
@@ -57,15 +60,17 @@ function flashMessage(state, text) {
 
 function surveyWorld(state, world, audio) {
   state.charted.add(world.id);
-  state.score += CONFIG.scoreScan;
+  const anomaly = world.kind === 'anomaly';
+  const pts = anomaly ? CONFIG.scoreAnomaly : CONFIG.scoreScan;
+  state.score += pts;
   state.scanRings.push({ x: worldPosition(world).x, y: worldPosition(world).y, r: world.radius, age: 0 });
-  logEntry(state, `Surveyed ${world.name} — ${world.blurb}`);
-  flashMessage(state, `Charted ${world.name}  (+${CONFIG.scoreScan})`);
+  logEntry(state, anomaly ? `Studied ${world.name} — ${world.blurb}` : `Surveyed ${world.name} — ${world.blurb}`);
+  flashMessage(state, `${anomaly ? 'Anomaly studied' : 'Charted'} ${world.name}  (+${pts})`);
   playScan(audio);
 }
 
 function mineWorld(state, world, dt, audio) {
-  const gained = CONFIG.mineRate * dt;
+  const gained = CONFIG.mineRate * (1 + 0.25 * state.upgrades.laser) * dt;
   state.minerals += gained;
   state.mineralsMined += gained;
   state.score += CONFIG.scoreMine * gained;
@@ -91,10 +96,15 @@ function skimFuel(state, world, dt, audio) {
 }
 
 function salvageRelic(state, world, audio) {
-  state.relic = true;
+  state.salvaged.add(world.id);
+  // Only the Lost Relic (id 'relic') counts toward the expedition goal;
+  // the Sunken Vault is a bonus salvage worth the same score.
+  if (world.id === 'relic') state.relic = true;
   state.score += CONFIG.scoreRelic;
-  logEntry(state, `Salvaged the Lost Relic from the ${world.name}!`);
-  flashMessage(state, `Lost Relic recovered  (+${CONFIG.scoreRelic})`);
+  logEntry(state, world.id === 'relic'
+    ? `Salvaged the Lost Relic from the ${world.name}!`
+    : `Salvaged the ${world.name} — ancient tech aboard!`);
+  flashMessage(state, `${world.name} salvaged  (+${CONFIG.scoreRelic})`);
   spawnParticles(state, state.ship.x, state.ship.y, '#7dffb0', 40, 140);
   playWin(audio);
 }
@@ -147,10 +157,26 @@ function trade(state, key, audio) {
     playDock(audio);
   } else if (key === '3') {
     if (state.credits < CONFIG.repairPrice) { flashMessage(state, `Repairs cost ${CONFIG.repairPrice} credits.`); return; }
-    if (state.hull >= CONFIG.hullMax) { flashMessage(state, 'Hull already at full strength.'); return; }
+    if (state.hull >= hullMax(state)) { flashMessage(state, 'Hull already at full strength.'); return; }
     state.credits -= CONFIG.repairPrice;
-    state.hull = Math.min(CONFIG.hullMax, state.hull + CONFIG.repairPack);
+    state.hull = Math.min(hullMax(state), state.hull + CONFIG.repairPack);
     logEntry(state, `Repaired ${CONFIG.repairPack} hull for ${CONFIG.repairPrice} credits.`);
+    playDock(audio);
+  } else if (key === '4' || key === '5' || key === '6') {
+    // Ship workshop: engine tune, hull plating, mining laser.
+    const spec = key === '4'
+      ? { name: 'Engine tune', price: CONFIG.enginePrice, max: CONFIG.engineMax, level: state.upgrades.engine }
+      : key === '5'
+        ? { name: 'Hull plating', price: CONFIG.platingPrice, max: CONFIG.platingMax, level: state.upgrades.plating }
+        : { name: 'Mining laser', price: CONFIG.laserPrice, max: CONFIG.laserMax, level: state.upgrades.laser };
+    if (spec.level >= spec.max) { flashMessage(state, `${spec.name} already maxed out.`); return; }
+    if (state.credits < spec.price) { flashMessage(state, `${spec.name} costs ${spec.price} credits.`); return; }
+    state.credits -= spec.price;
+    if (key === '4') state.upgrades.engine += 1;
+    else if (key === '5') { state.upgrades.plating += 1; state.hull += CONFIG.platingHull; }
+    else state.upgrades.laser += 1;
+    logEntry(state, `Workshop: ${spec.name} level ${spec.level + 1} fitted for ${spec.price} credits.`);
+    flashMessage(state, `${spec.name} fitted — level ${spec.level + 1}.`);
     playDock(audio);
   }
 }
@@ -192,8 +218,9 @@ export function stepFlight(state, input, audio, dt) {
   if (!state.docked) {
     ship.angle += turn * CONFIG.turnRate * dt;
     if (thrust && state.fuel > 0) {
-      ship.vx += Math.cos(ship.angle) * CONFIG.thrustAccel * dt;
-      ship.vy += Math.sin(ship.angle) * CONFIG.thrustAccel * dt;
+      const accel = CONFIG.thrustAccel * (1 + 0.15 * state.upgrades.engine);
+      ship.vx += Math.cos(ship.angle) * accel * dt;
+      ship.vy += Math.sin(ship.angle) * accel * dt;
       state.fuel = Math.max(0, state.fuel - CONFIG.thrustFuelPerSec * dt);
       spawnParticles(state,
         ship.x - Math.cos(ship.angle) * 16,
@@ -204,10 +231,11 @@ export function stepFlight(state, input, audio, dt) {
       ship.vx *= Math.pow(CONFIG.brakeDrag, dt * 60);
       ship.vy *= Math.pow(CONFIG.brakeDrag, dt * 60);
     }
+    const maxSpeed = CONFIG.maxSpeed * (1 + 0.08 * state.upgrades.engine);
     const speed = Math.hypot(ship.vx, ship.vy);
-    if (speed > CONFIG.maxSpeed) {
-      ship.vx = (ship.vx / speed) * CONFIG.maxSpeed;
-      ship.vy = (ship.vy / speed) * CONFIG.maxSpeed;
+    if (speed > maxSpeed) {
+      ship.vx = (ship.vx / speed) * maxSpeed;
+      ship.vy = (ship.vy / speed) * maxSpeed;
     }
     ship.vx *= Math.pow(CONFIG.drag, dt * 60);
     ship.vy *= Math.pow(CONFIG.drag, dt * 60);
@@ -246,8 +274,19 @@ export function stepFlight(state, input, audio, dt) {
     playDock(audio);
   }
   if (state.docked) {
-    for (const k of ['1', '2', '3']) {
+    for (const k of ['1', '2', '3', '4', '5', '6']) {
       if (input.pressed.has(k)) trade(state, k, audio);
+    }
+  }
+
+  // --- sectors ----------------------------------------------------------
+  // Crossing into a new sector of the Reach is worth a log line.
+  const sector = sectorAt(ship.x, ship.y);
+  if (sector !== state.sector) {
+    state.sector = sector;
+    if (!state.sectorsVisited.has(sector)) {
+      state.sectorsVisited.add(sector);
+      logEntry(state, `Entered the ${sector}.`);
     }
   }
 
