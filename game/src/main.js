@@ -8,7 +8,7 @@ import { newExpedition, nextTarget, WORLDS, worldPosition, logEntry } from './wo
 import { createInput, keyPressed, endFrame } from './input.js';
 import { createAudio, playClick } from './audio.js';
 import { stepFlight } from './flight.js';
-import { render, createCamera } from './render.js';
+import { render, createCamera, TITLE_FOCUS_OFFSET } from './render.js';
 import { engageAutopilot, disengageAutopilot } from './autopilot.js';
 import { runShotScene } from './shots.js';
 
@@ -37,7 +37,7 @@ function startRun() {
   state = newExpedition(keepSeed);
   state.mode = 'playing';
   logEntry(state, 'Expedition launched from Port Meridian.');
-  logEntry(state, 'Objective: chart 8 bodies, mine 250 ore, find the Lost Relic.');
+  logEntry(state, 'Objective: chart 8, mine 250 ore, find the Relic.');
   playClick(audio);
 }
 
@@ -105,13 +105,16 @@ function frame(now) {
 
 if (shot) {
   // Screenshot mode: build the scene from the real simulation, snap the
-  // camera onto the ship, then paint once.
+  // camera onto the ship (or the offset station focus for title / end),
+  // apply the scene's zoom, then paint once.
   runShotScene(state, audio, shot);
+  cam.scale = state.shotScale ?? 1;
   cam.x = state.ship.x;
   cam.y = state.ship.y;
   if (state.mode === 'title' || state.mode === 'won' || state.mode === 'lost') {
-    cam.x = worldPosition(WORLDS[0]).x;
-    cam.y = worldPosition(WORLDS[0]).y;
+    const station = worldPosition(WORLDS[0]);
+    cam.x = station.x + TITLE_FOCUS_OFFSET.x / cam.scale;
+    cam.y = station.y + TITLE_FOCUS_OFFSET.y / cam.scale;
   }
   render(ctx, state, cam, canvas.width, canvas.height);
   window.__shotReady = true;

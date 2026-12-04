@@ -16,25 +16,25 @@ export const WORLDS = [
   },
   {
     id: 'aurelia', name: 'Aurelia', kind: 'mine',
-    blurb: 'Desert world — dunes hide rich mineral veins.',
+    blurb: 'Desert world — dunes hide rich veins.',
     orbit: 720, angle: 2.2, radius: 46,
     color: '#e8b06a', detail: '#a86f2e', ring: false,
   },
   {
     id: 'thalassa', name: 'Thalassa', kind: 'scan',
-    blurb: 'Ocean world — endless blue, storm-wracked seas.',
+    blurb: 'Ocean world — endless blue seas.',
     orbit: 960, angle: 4.1, radius: 52,
     color: '#3f8fd2', detail: '#1d5a8a', ring: false,
   },
   {
     id: 'ferrum', name: 'Ferrum', kind: 'mine',
-    blurb: 'Forge world — iron mountains, best ore in the Reach.',
+    blurb: 'Forge world — iron mountains, best ore.',
     orbit: 1260, angle: 5.4, radius: 48,
     color: '#b0563a', detail: '#6e2f1c', ring: false,
   },
   {
     id: 'zephyria', name: 'Zephyria', kind: 'skim',
-    blurb: 'Gas giant — skim hydrogen from its cloud tops.',
+    blurb: 'Gas giant — skim hydrogen aloft.',
     orbit: 1920, angle: 1.3, radius: 78,
     color: '#d8b8e8', detail: '#9a6fb0', ring: true,
   },
@@ -52,7 +52,7 @@ export const WORLDS = [
   },
   {
     id: 'relic', name: 'Silent Relic', kind: 'relic',
-    blurb: 'Derelict ark — the Lost Relic sleeps aboard.',
+    blurb: 'Derelict ark — the Lost Relic aboard.',
     orbit: 2920, angle: 0.25, radius: 30,
     color: '#9aa5b1', detail: '#5a6673', ring: false,
   },
@@ -69,22 +69,22 @@ export function worldPosition(world) {
 export function buildScenery(seed) {
   const rng = makeRng(seed);
   const stars = [];
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < 900; i++) {
     stars.push({
       x: range(rng, -3400, 3400),
       y: range(rng, -3400, 3400),
-      r: range(rng, 0.6, 2.2),
+      r: range(rng, 0.8, 3.0),
       twinkle: range(rng, 0, Math.PI * 2),
       layer: rng() < 0.6 ? 0.35 : 0.7,
     });
   }
   const nebulae = [];
-  const nebulaColors = ['#173a5e', '#3a1e4d', '#123f33', '#4d2a1e'];
-  for (let i = 0; i < 9; i++) {
+  const nebulaColors = ['#21537f', '#542a6e', '#1a5c48', '#6e3d28'];
+  for (let i = 0; i < 12; i++) {
     nebulae.push({
       x: range(rng, -3000, 3000),
       y: range(rng, -3000, 3000),
-      r: range(rng, 500, 1100),
+      r: range(rng, 700, 1500),
       color: nebulaColors[i % nebulaColors.length],
     });
   }

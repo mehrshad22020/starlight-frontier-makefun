@@ -5,7 +5,7 @@
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/mehrshad22020/starlight-frontier-makefun/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
 **Starlight Frontier** — a complete, original space exploration game for the
-[make.fun best space exploration game bounty](https://make.fun/c/best-space-exploration-game-20261204-1200).
+[make.fun best space exploration game bounty](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
 Pilot the survey ship **SSV Mehrshad** across the Veridia Reach: chart eight
 worlds, mine 250 minerals, recover the Lost Relic from a silent derelict,
 and bring her home to Port Meridian.

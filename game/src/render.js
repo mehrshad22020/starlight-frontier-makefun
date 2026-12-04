@@ -39,7 +39,7 @@ function drawStarfield(ctx, state, cam, width, height) {
     const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, n.r * cam.scale);
     grad.addColorStop(0, n.color);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.5;
+    ctx.globalAlpha = 0.75;
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(sx, sy, n.r * cam.scale, 0, Math.PI * 2);
@@ -342,16 +342,16 @@ function drawObjectives(ctx, state) {
 function drawLog(ctx, state, width) {
   const lines = state.log.slice(0, 6);
   const h = 30 + lines.length * 18;
-  drawPanel(ctx, width - 330, 10, 320, h);
+  drawPanel(ctx, width - 450, 10, 440, h);
   ctx.fillStyle = PALETTE.accent;
   ctx.font = '700 12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('DISCOVERY LOG', width - 318, 30);
+  ctx.fillText('DISCOVERY LOG', width - 438, 30);
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
   lines.forEach((entry, i) => {
     ctx.fillStyle = i === 0 ? PALETTE.hudText : PALETTE.hudDim;
-    ctx.fillText(fitText(ctx, `${entry.time}  ${entry.text}`, 296), width - 318, 50 + i * 18);
+    ctx.fillText(fitText(ctx, `${entry.time}  ${entry.text}`, 416), width - 438, 50 + i * 18);
   });
 }
 
@@ -470,10 +470,17 @@ function drawEnd(ctx, state, width, height) {
   ctx.fillText('Press ENTER or click to fly again', width / 2, height / 2 + 52);
 }
 
+// Title / end screens: the camera sits off the station so Port Meridian
+// (and the ship parked beside it) lands clear of the centred text block,
+// bottom-left of the frame. Screen pixels; divided by cam.scale at use.
+export const TITLE_FOCUS_OFFSET = { x: 255, y: -195 };
+
 export function render(ctx, state, cam, width, height) {
-  // Camera follows the ship (title / end screens keep the station in view).
+  // Camera follows the ship (title / end screens keep the station in view,
+  // offset so it sits clear of the text block).
+  const station = worldPosition(WORLDS[0]);
   const focus = state.mode === 'title' || state.mode === 'won' || state.mode === 'lost'
-    ? { x: worldPosition(WORLDS[0]).x, y: worldPosition(WORLDS[0]).y }
+    ? { x: station.x + TITLE_FOCUS_OFFSET.x / cam.scale, y: station.y + TITLE_FOCUS_OFFSET.y / cam.scale }
     : state.ship;
   cam.x += (focus.x - cam.x) * 0.12;
   cam.y += (focus.y - cam.y) * 0.12;

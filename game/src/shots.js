@@ -54,19 +54,26 @@ function flyTo(state, audio, worldId, maxSeconds) {
 export function runShotScene(state, audio, shot) {
   state.mode = 'playing';
   if (shot === 'start') {
+    // Wide shot: station clear of the title text, star at the frame edge.
+    state.shotScale = 0.85;
     state.mode = 'title';
     return;
   }
   if (shot === 'play') {
-    // Fly to Aurelia, survey it, then head for Thalassa — mid-expedition.
+    // Fly to Aurelia, survey it, then head home — snapshot mid-leg, ship
+    // between Aurelia and Port Meridian with both worlds in frame.
+    state.shotScale = 0.85;
     flyTo(state, audio, 'aurelia', 30);
     simulate(state, audio, 2, (s) => s.charted.has('aurelia'));
-    engageAutopilot(state, 'thalassa');
-    simulate(state, audio, 8);
+    const aurelia = worldPosition(WORLDS.find((w) => w.id === 'aurelia'));
+    engageAutopilot(state, 'meridian');
+    simulate(state, audio, 6, (s) => Math.hypot(s.ship.x - aurelia.x, s.ship.y - aurelia.y) > 380);
     return;
   }
   if (shot === 'harvest') {
     // Survey Aurelia on the way, then mine Ferrum until the hold is heavy.
+    // Close-up: Ferrum large, ship at its edge, fresh mining particles.
+    state.shotScale = 1.5;
     flyTo(state, audio, 'aurelia', 30);
     simulate(state, audio, 2, (s) => s.charted.has('aurelia'));
     flyTo(state, audio, 'ferrum', 40);
@@ -74,11 +81,14 @@ export function runShotScene(state, audio, shot) {
     // Park beside Ferrum again after the drift of mining, so the frame
     // shows the ship at the world it just worked.
     flyTo(state, audio, 'ferrum', 12);
+    // A short burst of mining so fresh particles are in the frame.
+    simulate(state, audio, 2);
     return;
   }
   if (shot === 'end') {
     // A completed expedition: every body charted, ore goal met, the relic
     // aboard, docked home at Port Meridian.
+    state.shotScale = 0.85;
     for (const w of WORLDS) state.charted.add(w.id);
     state.minerals = 64;
     state.mineralsMined = 312;
