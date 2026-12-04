@@ -1,8 +1,8 @@
 # Starlight Frontier
 
 [![make.fun](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
-[![rank](https://make.fun/badge/mehrshad22020/starlight-frontier-makefun/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
-[![reward](https://make.fun/badge/mehrshad22020/starlight-frontier-makefun/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/mehrshad22020/starlight-frontier-makefun/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/mehrshad22020/starlight-frontier-makefun/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
 
 **Starlight Frontier** — a complete, original space exploration game for the
 [make.fun best space exploration game bounty](https://make.fun/c/best-space-exploration-game-20261204-1200).
